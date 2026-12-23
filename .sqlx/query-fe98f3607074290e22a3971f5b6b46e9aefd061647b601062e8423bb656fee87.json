@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE email_imports\n            SET history_id = $2,\n                inbox_total = $3,\n                page_token = NULL,\n                older_mail_complete = false,\n                finished_at = NULL,\n                status = $4,\n                progressed_at = $5\n            WHERE owner_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fe98f3607074290e22a3971f5b6b46e9aefd061647b601062e8423bb656fee87"
+}

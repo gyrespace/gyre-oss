@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO emails (\n            owner_id, provider_id, thread_id, sender_name_enc, sender_address_enc,\n            subject_enc, snippet_enc, received_at, unread\n        )\n        SELECT $2, provider_id, thread_id, sender_name_enc, sender_address_enc,\n               subject_enc, snippet_enc, received_at, unread\n        FROM emails\n        WHERE owner_id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "715d6761e287c1f350619548b90696bceb7e2f5e06d029ce6da5ee403d3f28f6"
+}

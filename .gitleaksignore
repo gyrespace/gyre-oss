@@ -1,0 +1,6 @@
+# Findings `just scan_secrets` accepts, each with its reason. One fingerprint
+# a line: commit:file:rule:line. The scan reads every branch's history, so a
+# finding on any branch fails it everywhere.
+
+# A made-up session token ("Tok_en-0123456789abcdef") in a unit test.
+7df0145809191e3f1748de4a354ee0ec6605192a:mobile/android/app/src/test/java/com/gyrespace/app/auth/HandBackTest.kt:generic-api-key:49

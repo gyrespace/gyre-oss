@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT folder.slug AS \"slug!\",\n                   count(DISTINCT emails.thread_id) AS \"total!\",\n                   count(DISTINCT emails.thread_id) FILTER (WHERE emails.unread) AS \"unread!\"\n            FROM UNNEST($2::text[], $3::text[]) AS folder (slug, label)\n            LEFT JOIN emails\n              ON emails.owner_id = $1\n             AND (\n                    (folder.label IS NOT NULL AND folder.label = ANY(emails.labels)\n                     AND NOT (folder.label = 'INBOX' AND emails.labels && $4::text[]\n                              AND NOT emails.labels && $5::text[]))\n                 OR (folder.label IS NULL AND emails.labels IS NOT NULL\n                     AND NOT emails.labels && ARRAY['SPAM', 'TRASH'])\n                 OR (folder.label = 'INBOX' AND emails.labels IS NULL)\n             )\n            GROUP BY folder.slug\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "slug!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "unread!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "edd1ddf5e5f819ded728715f238dff9e7e45bb3b9ba714044d816ec6b42bcf2e"
+}

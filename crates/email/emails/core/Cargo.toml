@@ -1,0 +1,25 @@
+[package]
+name = "emails_core"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+ammonia = { workspace = true }
+anyhow = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+gyre_clock = { workspace = true }
+gyre_crypto = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+user_id = { workspace = true }
+uuid = { workspace = true }
+workspace_hack.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true }
+
+[lints]
+workspace = true

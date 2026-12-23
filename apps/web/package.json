@@ -1,0 +1,34 @@
+{
+  "name": "@gyre/web",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "type-check": "tsc --noEmit --project tsconfig.json",
+    "lint": "biome check",
+    "fix": "biome check --write",
+    "gen-api": "openapi-ts"
+  },
+  "dependencies": {
+    "@solidjs/router": "^2.0.1",
+    "@solidjs/web": "^2.0.5",
+    "solid-js": "^2.0.5"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.29.19",
+    "@biomejs/biome": "^2.6.11",
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@solidjs/babel-plugin": "^2.0.4",
+    "@solidjs/vite-plugin": "^3.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "happy-dom": "^21.0.4",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

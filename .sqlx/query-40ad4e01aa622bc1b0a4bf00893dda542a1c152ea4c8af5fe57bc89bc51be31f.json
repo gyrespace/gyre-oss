@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT sender_name_enc || sender_address_enc || subject_enc || snippet_enc\n               || recipients_enc AS \"bytes!\"\n        FROM emails\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bytes!",
+        "type_info": "Bytea",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "40ad4e01aa622bc1b0a4bf00893dda542a1c152ea4c8af5fe57bc89bc51be31f"
+}

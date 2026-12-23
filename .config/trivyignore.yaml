@@ -1,0 +1,12 @@
+# Trivy findings accepted on purpose. Each entry is limited to the files it
+# applies to and says why. CI passes this file with `--ignorefile`.
+
+misconfigurations:
+  # The Postgres image starts as root on purpose: its entrypoint copies the
+  # TLS key into place with the ownership Postgres insists on, then drops to
+  # the `postgres` user (through su-exec) before the server starts, as the
+  # official image does. The server never runs as root.
+  - id: DS-0002
+    paths:
+      - "docker/postgres/Dockerfile"
+    statement: "Entrypoint drops to the postgres user before the server starts."

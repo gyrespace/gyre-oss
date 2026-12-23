@@ -1,0 +1,23 @@
+[package]
+name = "auth_core"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
+gyre_clock = { workspace = true }
+gyre_crypto = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+user_id = { workspace = true }
+workspace_hack.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true }
+uuid = { workspace = true }
+
+[lints]
+workspace = true

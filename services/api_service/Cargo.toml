@@ -1,0 +1,49 @@
+[package]
+name = "api_service"
+default-run = "api_service"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "api_service"
+path = "src/main.rs"
+
+# Prints the OpenAPI document the web client is generated from.
+[[bin]]
+name = "api_service_openapi"
+path = "src/openapi.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+auth_core = { workspace = true }
+auth_inbound = { workspace = true }
+auth_outbound = { workspace = true }
+axum = { workspace = true }
+emails_core = { workspace = true }
+emails_inbound = { workspace = true }
+emails_outbound = { workspace = true }
+gyre_clock = { workspace = true }
+gyre_crypto = { workspace = true }
+gyre_db_client = { workspace = true }
+gyre_entrypoint = { workspace = true }
+model_error_response = { workspace = true }
+notes_core = { workspace = true }
+notes_inbound = { workspace = true }
+notes_outbound = { workspace = true }
+serde = { workspace = true }
+tokio = { workspace = true }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+user_id = { workspace = true }
+utoipa = { workspace = true }
+workspace_hack.workspace = true
+
+[dev-dependencies]
+chrono = { workspace = true }
+sqlx = { workspace = true }
+tower = { workspace = true }
+
+[lints]
+workspace = true

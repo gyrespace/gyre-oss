@@ -1,0 +1,48 @@
+# Weekly update pull requests into `dev` for every kind of dependency the
+# app ships or builds with, so the pinned versions do not go stale.
+# Security updates for a known vulnerability come as soon as one is
+# published, once "Dependabot security updates" is on in the repository's
+# settings. CI and the security scans run on each pull request.
+#
+# Not covered: the tool versions pinned in the workflows' `tool:` lines
+# (just, cargo-deny, trivy, ...) and the image digests in the `justfile`.
+# Their scanners download the latest advisory data on every run, so stale
+# versions miss new scan rules, not new advisories. Review them by hand.
+
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      cargo-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directories:
+      - /docker
+      - /docker/postgres
+    target-branch: dev
+    schedule:
+      interval: weekly

@@ -1,0 +1,2488 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Gyre API",
+    "description": "HTTP API of the Gyre web application.",
+    "license": {
+      "name": ""
+    },
+    "version": "2.0.0"
+  },
+  "servers": [
+    {
+      "url": "/api"
+    }
+  ],
+  "paths": {
+    "/auth/app/start": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start a sign-in for the desktop app: the app opens this in the system\nbrowser, with the S256 challenge of a PKCE verifier only it holds. The\nbrowser signs in with Google as usual and ends on the page that hands\nthe app a one-time code.",
+        "operationId": "app_login",
+        "parameters": [
+          {
+            "name": "challenge",
+            "in": "query",
+            "description": "base64url(SHA-256(verifier)): 43 characters",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to Google's sign-in page, or back to the app when the challenge is malformed"
+          }
+        }
+      }
+    },
+    "/auth/app/token": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Open a session for the desktop app. The code works once, for two\nminutes, and only with the verifier of the challenge that started the\nsign-in.",
+        "operationId": "app_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The app's new session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppTokenResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Unknown, spent or expired code, or the wrong verifier",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/google/login": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Send the browser to Google to sign in.",
+        "operationId": "google_login",
+        "responses": {
+          "303": {
+            "description": "Redirect to Google's sign-in page"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "End the session. Succeeds when no one is signed in.",
+        "operationId": "logout",
+        "responses": {
+          "204": {
+            "description": "The session is over"
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Report who is signed in.",
+        "operationId": "current_user",
+        "responses": {
+          "200": {
+            "description": "The signed-in user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Delete the signed-in user's account and everything stored for it,\nwithdraw Gyre's access at Google when it still can, end the session, and\nhave the browser forget what the app kept in it.",
+        "description": "A signed-in session is all it takes: the page asks the person to confirm\nfirst, and there is no second sign-in (an accepted risk, recorded in the\nCASA register).",
+        "operationId": "delete_account",
+        "responses": {
+          "200": {
+            "description": "The account and everything stored for it are gone",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteAccountResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the signed-in user's display name.",
+        "operationId": "update_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The name is empty, too long, or not a single line",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/me/avatar": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The signed-in user's profile picture.",
+        "operationId": "get_avatar",
+        "responses": {
+          "200": {
+            "description": "The picture, a 256-pixel square PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no profile picture",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Set the signed-in user's profile picture.",
+        "description": "The body is the picture itself: PNG, JPEG or WebP, at most 200 KB. It is\nchecked, cropped to a centred square and re-encoded as a 256-pixel PNG;\nnothing else from it is kept.",
+        "operationId": "set_avatar",
+        "requestBody": {
+          "description": "The picture: PNG, JPEG or WebP",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The updated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The body is larger than the API accepts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Not a usable picture, or too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Remove the signed-in user's profile picture.",
+        "operationId": "remove_avatar",
+        "responses": {
+          "200": {
+            "description": "The updated user",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "The signed-in user's newest imported emails and the state of their\nimport.",
+        "description": "Asking keeps new mail coming: while someone asks every few seconds, the\nserver checks Gmail for new mail every few seconds.",
+        "operationId": "get_inbox",
+        "parameters": [
+          {
+            "name": "folder",
+            "in": "query",
+            "description": "Which folder: inbox (when left out; Primary and Updates, plus starred and important inbox mail), starred, important, sent, drafts, all_mail, spam, trash, social, promotions, updates or forums",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "label",
+            "in": "query",
+            "description": "The id of one of the person's own labels, from GET /emails/labels, to list instead of a folder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many of the newest emails to return: 100 when left out, at most 1000",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The user's newest imported emails in the folder, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InboxResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such folder or label",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/access": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Whether Gyre can reach the signed-in user's Gmail now and until when,\nand how the import of their mail stands. Never the access itself.",
+        "operationId": "get_mailbox_access",
+        "responses": {
+          "200": {
+            "description": "The Gmail connection and the import",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailboxAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/folders": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "The folders the menu lists, in order, with the count to show beside\neach.",
+        "operationId": "get_folders",
+        "responses": {
+          "200": {
+            "description": "Every folder, in menu order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FolderResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/labels": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "The labels the person made in Gmail, by name, with the number of unread\nemails each holds. Read only: there is no way to make or change a label.",
+        "operationId": "get_labels",
+        "responses": {
+          "200": {
+            "description": "The person's labels, by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LabelResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/read": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Mark the signed-in user's emails with these ids as read, in their Gmail\nand here.",
+        "description": "For an opened conversation the web app names the messages it shows, so\none that arrives meanwhile stays unread. For rows picked in a list, which\nknows only each conversation's newest message, it sets `conversations`.\nIds that are not the user's emails are skipped without saying so.",
+        "operationId": "mark_emails_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkEmailsReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Those of the emails that are the user's are read"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A body of the wrong shape, or more than 1000 ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/send": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Send a message from the signed-in user's Gmail: a new one, or, with\n`in_reply_to`, a reply or forward in that email's conversation.",
+        "operationId": "send_email",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Gmail accepted the message"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`in_reply_to` names no email of the signed-in user's",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid recipients, subject or text; `forward` or `quote` without `in_reply_to`, or both; an original over 25 MB; or Gmail refused the message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/star": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Star the signed-in user's emails with these ids, in their Gmail and here.\nOne starred message makes its conversation starred. Ids that are not the\nuser's emails are skipped without saying so.",
+        "operationId": "star",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Those of the emails that are the user's are starred"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A body of the wrong shape, or more than 1000 ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/trash": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Move the conversations of these emails to Trash, in the signed-in user's\nGmail and here: every message shown in them. Nothing is deleted for good:\nGmail keeps mail in Trash for about 30 days, and it can be put back there.\nIds that are not the user's emails are skipped without saying so.",
+        "operationId": "trash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TrashRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "The conversations of the user's emails are in Trash"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A body of the wrong shape, or more than 1000 ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/unread": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Mark the signed-in user's emails with these ids as unread, in their Gmail\nand here. One unread message makes its conversation unread. Ids that are\nnot the user's emails are skipped without saying so.",
+        "operationId": "mark_unread",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkUnreadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Those of the emails that are the user's are unread"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A body of the wrong shape, or more than 1000 ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/unstar": {
+      "post": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Take the star off every message in these emails' conversations, in the\nsigned-in user's Gmail and here: what is shown as one starred row stops\nbeing starred. Ids that are not the user's emails are skipped without\nsaying so.",
+        "operationId": "unstar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No message in the conversations of the user's emails is starred"
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A body of the wrong shape, or more than 1000 ids",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/{id}": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "One of the signed-in user's emails with its full text.",
+        "operationId": "get_email",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the email to open",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The email with its text",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailDetailResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed email id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no email with this id, or it is gone from their mailbox",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected; signing in again connects it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's per-minute limit for this user is used up; try again in a minute",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/{id}/html": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "The HTML version of one of the signed-in user's emails, as a page.",
+        "description": "It is meant to be framed, not fetched: the response is a complete\ndocument with its own sandbox and content security policy. Failures are\npages as well, because a frame shows whatever it is given.\n\nImages on the sender's servers are rewritten to load from\n`/emails/{id}/image`, so the reader's browser contacts only this API.",
+        "operationId": "get_email_html",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the email",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The email's HTML version, sanitized, as a sandboxed page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such email, or it has no HTML version",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The mailbox is not connected",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Gmail could not be reached",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Gmail's rate limit was reached",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/{id}/image": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "An image that one of the signed-in user's emails refers to.",
+        "description": "The API fetches it from the sender's server and passes it on, so the\nsender never sees the reader's address, browser or cookies. Only the\nreferences this API wrote into that user's copy of that email work;\nthey are not meant to be built by a client.",
+        "operationId": "get_email_image",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the email",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "u",
+            "in": "query",
+            "description": "The image's address, from a reference in the email's HTML page",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "s",
+            "in": "query",
+            "description": "The signature from the same reference",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image: PNG, JPEG, GIF, WebP or AVIF",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "format": "int32",
+                    "minimum": 0
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not a reference this API wrote for this user and email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The image could not be fetched, or is not an image",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/emails/{id}/thread": {
+      "get": {
+        "tags": [
+          "emails"
+        ],
+        "summary": "Every message in the conversation one of the signed-in user's emails\nbelongs to, oldest first, as stored: no text is fetched. Spam and\ntrashed messages are left out unless the email is itself in Spam or\nTrash.",
+        "operationId": "get_thread",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of any email in the conversation",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The conversation's messages, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThreadResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed email id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no email with this id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Report that the service is up.",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "The service is up",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notes": {
+      "get": {
+        "tags": [
+          "notes"
+        ],
+        "summary": "List the signed-in user's most recent notes, newest first.",
+        "operationId": "list_notes",
+        "responses": {
+          "200": {
+            "description": "The user's most recent notes, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "notes"
+        ],
+        "summary": "Create a note for the signed-in user.",
+        "operationId": "create_note",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "The created note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid title or body",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notes/{id}": {
+      "delete": {
+        "tags": [
+          "notes"
+        ],
+        "summary": "Delete one of the signed-in user's notes.",
+        "operationId": "delete_note",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Id of the note to delete",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "The note was deleted"
+          },
+          "400": {
+            "description": "Malformed note id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The user has no note with this id",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Finish a sign-in after Google redirects the browser back.",
+        "operationId": "google_callback",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "description": "One-time code from Google",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "The state this browser's attempt sent",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect back to the app, signed in or not"
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "tags": [
+          "version"
+        ],
+        "summary": "Report which release of the API is running.",
+        "operationId": "get_version",
+        "responses": {
+          "200": {
+            "description": "The running API's release",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No one is signed in",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AppTokenRequest": {
+        "type": "object",
+        "description": "The desktop app's trade: the code the browser handed it and its verifier.\nNot `Debug`: both are secrets.",
+        "required": [
+          "code",
+          "verifier"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The one-time code from the hand-back page."
+          },
+          "verifier": {
+            "type": "string",
+            "description": "The PKCE verifier whose challenge started the sign-in."
+          }
+        }
+      },
+      "AppTokenResponse": {
+        "type": "object",
+        "description": "A session for the desktop app.",
+        "required": [
+          "token",
+          "expires_at"
+        ],
+        "properties": {
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the session ends."
+          },
+          "token": {
+            "type": "string",
+            "description": "The session token, for the app to put in its window's session\ncookie. Never log it."
+          }
+        }
+      },
+      "ConversationResponse": {
+        "type": "object",
+        "description": "A conversation as a list shows it, summed up by its newest message.",
+        "required": [
+          "latest",
+          "count",
+          "unread",
+          "starred",
+          "senders"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many messages the conversation shows.",
+            "minimum": 0
+          },
+          "latest": {
+            "$ref": "#/components/schemas/EmailResponse",
+            "description": "The newest message shown. Its `id` is what opening the conversation\nasks for, at `/emails/{id}` and `/emails/{id}/thread`."
+          },
+          "senders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Who wrote its messages, oldest first, each once."
+          },
+          "starred": {
+            "type": "boolean",
+            "description": "Whether any of them is starred in Gmail."
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether any of them is unread."
+          }
+        }
+      },
+      "CreateNoteRequest": {
+        "type": "object",
+        "description": "The body of a create-note request.",
+        "required": [
+          "title",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "Text of the note; may be empty."
+          },
+          "title": {
+            "type": "string",
+            "description": "Title; surrounding whitespace is trimmed and the rest must be non-empty."
+          }
+        }
+      },
+      "DeleteAccountResponse": {
+        "type": "object",
+        "description": "What deleting an account came to.",
+        "required": [
+          "google_access_revoked"
+        ],
+        "properties": {
+          "google_access_revoked": {
+            "type": "boolean",
+            "description": "Whether Gyre's access in the person's Google account was withdrawn\ntoo. When `false` (Gyre no longer held a key to do it with), the\nperson removes it in their Google account."
+          }
+        }
+      },
+      "EmailDetailResponse": {
+        "type": "object",
+        "description": "An email opened for reading.",
+        "required": [
+          "id",
+          "sender_name",
+          "sender_address",
+          "to",
+          "subject",
+          "received_at",
+          "body",
+          "has_html"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "The message's text. Always plain text: show it as text, never as HTML."
+          },
+          "has_html": {
+            "type": "boolean",
+            "description": "Whether the message also has an HTML version, served as a sandboxed\npage at `/emails/{id}/html`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The email's id in Gyre."
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the message was received."
+          },
+          "sender_address": {
+            "type": "string",
+            "description": "The sender's email address."
+          },
+          "sender_name": {
+            "type": "string",
+            "description": "The sender's display name; empty when the message gave only an address."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject line; empty when the message has none."
+          },
+          "to": {
+            "type": "string",
+            "description": "Who the message was addressed to, as its `To` header says."
+          }
+        }
+      },
+      "EmailResponse": {
+        "type": "object",
+        "description": "An imported email as the API returns it.",
+        "required": [
+          "id",
+          "sender_name",
+          "sender_address",
+          "subject",
+          "snippet",
+          "received_at",
+          "unread",
+          "recipients"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The email's id in Gyre."
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the message was received."
+          },
+          "recipients": {
+            "type": "string",
+            "description": "Who it was sent to, as its `To` header says; empty when unknown.\nSent mail and drafts are listed by this rather than by the sender."
+          },
+          "sender_address": {
+            "type": "string",
+            "description": "The sender's email address."
+          },
+          "sender_name": {
+            "type": "string",
+            "description": "The sender's display name; empty when the message gave only an address."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "A short plain-text preview of the message."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject line; empty when the message has none."
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether the message was unread when it was imported."
+          }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "description": "Error body returned by every failing endpoint.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Human-readable description, safe to show to the caller."
+          }
+        }
+      },
+      "FolderName": {
+        "type": "string",
+        "description": "A Gmail folder the app lists.",
+        "enum": [
+          "inbox",
+          "starred",
+          "important",
+          "sent",
+          "drafts",
+          "all_mail",
+          "spam",
+          "trash",
+          "social",
+          "promotions",
+          "updates",
+          "forums"
+        ]
+      },
+      "FolderResponse": {
+        "type": "object",
+        "description": "One folder in the menu.",
+        "required": [
+          "folder"
+        ],
+        "properties": {
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The number to show beside it, the way Gmail does: unread mail for\nmost folders, every message for Drafts, and none for Starred, Sent,\nAll mail and Trash.",
+            "minimum": 0
+          },
+          "folder": {
+            "$ref": "#/components/schemas/FolderName",
+            "description": "Which folder; also its name in `GET /emails?folder=`."
+          }
+        }
+      },
+      "ImportResponse": {
+        "type": "object",
+        "description": "The state of the import.",
+        "required": [
+          "status",
+          "stored_count"
+        ],
+        "properties": {
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the copy of older mail finished. Present when `status` is\n`completed`."
+          },
+          "inbox_total": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Roughly how many messages the inbox holds, to show progress against.\nPresent while older mail is being copied or paused, when Gmail says.",
+            "minimum": 0
+          },
+          "status": {
+            "$ref": "#/components/schemas/ImportStatusResponse",
+            "description": "Where the import stands."
+          },
+          "stored_count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many emails are stored so far.",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportStatusResponse": {
+        "type": "string",
+        "description": "Where the import stands.",
+        "enum": [
+          "never_run",
+          "access_not_granted",
+          "running",
+          "paused",
+          "completed",
+          "failed"
+        ]
+      },
+      "InboxResponse": {
+        "type": "object",
+        "description": "What the home page shows.",
+        "required": [
+          "mailbox_connected",
+          "import",
+          "conversations",
+          "has_more"
+        ],
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationResponse"
+            },
+            "description": "The conversations with the newest mail, newest first."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether older conversations are stored than this holds; ask with a\nlarger `limit` to see them."
+          },
+          "import": {
+            "$ref": "#/components/schemas/ImportResponse",
+            "description": "The state of the import."
+          },
+          "mailbox_connected": {
+            "type": "boolean",
+            "description": "Whether the mailbox is connected, which opening an email, sending\none and fetching new mail need. It stays connected for about an hour\nafter sign-in."
+          }
+        }
+      },
+      "LabelResponse": {
+        "type": "object",
+        "description": "A label the person made in Gmail, as the menu lists it. Read only.",
+        "required": [
+          "id",
+          "name",
+          "unread"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Gmail's id for it; also its name in `GET /emails?label=`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name; nested labels are written `Parent/Child`."
+          },
+          "unread": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many of its emails are unread, which Gmail shows beside it.",
+            "minimum": 0
+          }
+        }
+      },
+      "MailboxAccessResponse": {
+        "type": "object",
+        "description": "Whether Gyre can reach the person's Gmail, as Settings shows it.",
+        "required": [
+          "connected",
+          "import"
+        ],
+        "properties": {
+          "connected": {
+            "type": "boolean",
+            "description": "Whether Gyre can read and send their mail right now."
+          },
+          "connected_until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Until when: the end of the access Google gave at the last sign-in.\nAbsent when not connected."
+          },
+          "import": {
+            "$ref": "#/components/schemas/ImportResponse",
+            "description": "How the import of their mail stands."
+          }
+        }
+      },
+      "MarkEmailsReadRequest": {
+        "type": "object",
+        "description": "The body of a request to mark emails as read.",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "conversations": {
+            "type": "boolean",
+            "description": "Mark every message in these emails' conversations, not only the\nemails themselves. Spam and trashed messages are left out unless the\nemail is itself in Spam or Trash, as when the conversation is opened."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the emails to mark as read: at most 1000."
+          }
+        }
+      },
+      "MarkUnreadRequest": {
+        "type": "object",
+        "description": "The body of a mark-as-unread request.",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the emails to mark as unread: at most 1000."
+          }
+        }
+      },
+      "NoteResponse": {
+        "type": "object",
+        "description": "A note as the API returns it.",
+        "required": [
+          "id",
+          "title",
+          "body",
+          "created_at"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "The note's text; may be empty."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the note was created."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The note's id."
+          },
+          "title": {
+            "type": "string",
+            "description": "The note's title."
+          }
+        }
+      },
+      "SendEmailRequest": {
+        "type": "object",
+        "description": "The body of a send-email request.",
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "properties": {
+          "body": {
+            "type": "string",
+            "description": "The message text."
+          },
+          "forward": {
+            "type": "boolean",
+            "description": "With `in_reply_to`: forward that email whole below `body`, its\nformatting, pictures and attachments included, as Gmail does.\nWithout it, the request is refused."
+          },
+          "in_reply_to": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "The id of the signed-in user's email this message answers (a reply\nor a forward). Sent in that email's conversation. Omit for a new\nmessage."
+          },
+          "quote": {
+            "type": "boolean",
+            "description": "With `in_reply_to`: quote that email below `body`, its formatting and\nthe pictures it shows included, as Gmail does in a reply. Its\nattachments are not sent again. Not with `forward`."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject: a single line; may be empty if `body` is not."
+          },
+          "to": {
+            "type": "string",
+            "description": "One or more email addresses, separated by commas."
+          }
+        }
+      },
+      "StarRequest": {
+        "type": "object",
+        "description": "The body of a request to star emails, or to take the star off.",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of the emails: at most 1000."
+          }
+        }
+      },
+      "ThreadResponse": {
+        "type": "object",
+        "description": "The messages of one conversation, oldest first.",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmailResponse"
+            },
+            "description": "The messages, as lists show them; open one for its text."
+          }
+        }
+      },
+      "TrashRequest": {
+        "type": "object",
+        "description": "The body of a request to move conversations to Trash.",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The ids of emails in the conversations: at most 1000."
+          }
+        }
+      },
+      "UpdateProfileRequest": {
+        "type": "object",
+        "description": "The body of a profile update.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The name to show from now on: one line, 1 to 100 characters after\ntrimming. Later Google sign-ins keep it."
+          }
+        }
+      },
+      "UserResponse": {
+        "type": "object",
+        "description": "The signed-in user as the API returns them.",
+        "required": [
+          "id",
+          "email",
+          "name"
+        ],
+        "properties": {
+          "avatar_updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the profile picture was last set; absent when there is none.\nThe picture is at `/auth/me/avatar`; put this in its address so a\nnew picture gets a new address."
+          },
+          "email": {
+            "type": "string",
+            "description": "The account's email address."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The account's id."
+          },
+          "name": {
+            "type": "string",
+            "description": "The account's display name."
+          }
+        }
+      },
+      "VersionResponse": {
+        "type": "object",
+        "description": "The running API's release.",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The short commit hash it was built from, or `null` for a build that\nwas not given one (a local `cargo run`)."
+          },
+          "version": {
+            "type": "string",
+            "description": "The release version, such as `0.1.0`."
+          }
+        }
+      }
+    }
+  }
+}

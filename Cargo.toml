@@ -1,0 +1,106 @@
+[workspace]
+resolver = "3"
+
+# One per line, sorted. Reusable libraries live in `crates/<group>/<name>`;
+# deployable binaries live in `services/<name>_service`.
+members = [
+  "crates/accounts/auth/core",
+  "crates/accounts/auth/inbound",
+  "crates/accounts/auth/outbound",
+  "crates/email/emails/core",
+  "crates/email/emails/inbound",
+  "crates/email/emails/outbound",
+  "crates/gyre_db/gyre_db_client",
+  "crates/notes/notes/core",
+  "crates/notes/notes/inbound",
+  "crates/notes/notes/outbound",
+  "crates/platform/gyre_clock",
+  "crates/platform/gyre_crypto",
+  "crates/platform/gyre_entrypoint",
+  "crates/platform/workspace_hack",
+  "crates/types/model_error_response",
+  "crates/types/user_id",
+  "services/api_service",
+]
+
+[workspace.package]
+edition = "2024"
+publish = false
+rust-version = "1.94"
+version = "2.0.0"
+
+[workspace.dependencies]
+# Workspace crates.
+auth_core = { path = "crates/accounts/auth/core" }
+auth_inbound = { path = "crates/accounts/auth/inbound" }
+auth_outbound = { path = "crates/accounts/auth/outbound" }
+emails_core = { path = "crates/email/emails/core" }
+emails_inbound = { path = "crates/email/emails/inbound" }
+emails_outbound = { path = "crates/email/emails/outbound" }
+gyre_clock = { path = "crates/platform/gyre_clock" }
+gyre_crypto = { path = "crates/platform/gyre_crypto" }
+gyre_db_client = { path = "crates/gyre_db/gyre_db_client" }
+gyre_entrypoint = { path = "crates/platform/gyre_entrypoint" }
+model_error_response = { path = "crates/types/model_error_response" }
+notes_core = { path = "crates/notes/notes/core" }
+notes_inbound = { path = "crates/notes/notes/inbound" }
+notes_outbound = { path = "crates/notes/notes/outbound" }
+user_id = { path = "crates/types/user_id" }
+workspace_hack = { path = "crates/platform/workspace_hack", version = "2.0" }
+
+# Third-party crates.
+ammonia = "4.2.6"
+anyhow = "1.0.105"
+# The crypto library rustls already builds on; used directly for AES-256-GCM.
+aws-lc-rs = "1.20.0"
+axum = "0.8.9"
+axum-extra = { version = "0.12.6", default-features = false, features = ["cookie"] }
+base64 = "0.23.1"
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "serde", "std"] }
+# The cookie crate axum-extra builds on; named for its `time::Duration`.
+cookie = "0.18.4"
+encoding_rs = "0.8.44"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4.4"
+html-escape = "0.2"
+html2text = "0.17.4"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+# TLS through rustls with the aws-lc-rs crypto provider, the same one SQLx
+# is built with below. (rustls has deprecated its ring provider.)
+reqwest = { version = "0.13.5", default-features = false, features = ["form", "json", "query", "rustls"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+sqlx = { version = "0.9.1", default-features = false, features = [
+  "chrono",
+  "macros",
+  "migrate",
+  "postgres",
+  "runtime-tokio",
+  "tls-rustls-aws-lc-rs",
+  "uuid",
+] }
+subtle = "2.6.1"
+thiserror = "2.0.21"
+tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5.3", features = ["util"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip", "set-header", "timeout", "trace"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "json"] }
+utoipa = { version = "6.0.0", features = ["chrono", "uuid"] }
+uuid = { version = "1.29.3", features = ["serde", "v7"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "deny"
+
+# Line tables are enough for backtraces and keep `target/` small.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+strip = true

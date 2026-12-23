@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM emails WHERE owner_id = $1 AND provider_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "df3e0ea6a799f6bbb05e428c2b96757cfcbe62982c8ed40ac23eef5d26d99e4b"
+}

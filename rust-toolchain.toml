@@ -1,0 +1,7 @@
+# `stable` follows whatever stable toolchain is installed. Pinning an exact
+# version here makes rustup download a second copy of it; the minimum
+# supported version is `rust-version` in Cargo.toml, and the Docker image
+# pins its own in docker/Dockerfile.
+[toolchain]
+channel = "stable"
+components = ["clippy", "rustfmt"]

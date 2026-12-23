@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_imports SET page_token = NULL, progressed_at = $2 WHERE owner_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "99cf13be35c5667fca6ed76a2e7dc03a671743eed0c3e934c1eec7b84d624a9e"
+}

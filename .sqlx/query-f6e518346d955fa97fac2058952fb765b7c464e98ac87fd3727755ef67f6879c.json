@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE email_imports\n            SET page_token = $2,\n                progressed_at = $3,\n                older_mail_complete = ($2::text IS NULL),\n                status = CASE WHEN $2::text IS NULL THEN $4 ELSE $5 END,\n                finished_at = CASE WHEN $2::text IS NULL THEN $3 ELSE finished_at END\n            WHERE owner_id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f6e518346d955fa97fac2058952fb765b7c464e98ac87fd3727755ef67f6879c"
+}

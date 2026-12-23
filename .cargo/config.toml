@@ -1,0 +1,5 @@
+# SQLx checks queries against the committed `.sqlx/` cache instead of a live
+# database, so the workspace compiles with no Postgres running. After changing
+# a query or a migration, refresh the cache with `just prepare_db`.
+[env]
+SQLX_OFFLINE = "true"

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT message.provider_id\n            FROM emails AS named\n            JOIN emails AS message\n              ON message.owner_id = named.owner_id AND message.thread_id = named.thread_id\n            WHERE named.owner_id = $1 AND named.id = ANY($2)\n              AND CASE WHEN $3::text = 'UNREAD' THEN message.unread\n                       ELSE $3 = ANY(COALESCE(message.labels, '{}')) END = $4\n              AND ('SPAM' = ANY(COALESCE(message.labels, '{}')))\n                = ('SPAM' = ANY(COALESCE(named.labels, '{}')))\n              AND ('TRASH' = ANY(COALESCE(message.labels, '{}')))\n                = ('TRASH' = ANY(COALESCE(named.labels, '{}')))\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "provider_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "emails",
+            "name": "provider_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f79c121c5901976f77b9c3da0b123f3b3aaff8eeaecc958bf46f00f319c03d57"
+}

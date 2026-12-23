@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO notes (title, body, owner_id) VALUES ('a note', 'text', $1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "42534b6e49d67d68435451eb57da7c8237cd94341a7335758b6b227f866b378b"
+}

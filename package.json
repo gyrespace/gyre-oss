@@ -1,0 +1,13 @@
+{
+  "name": "gyre",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "js-yaml": "^4.3.3",
+    "parse5": "^8.1.1",
+    "@hey-api/shared": {
+      "semver": "^7.8.6"
+    }
+  }
+}

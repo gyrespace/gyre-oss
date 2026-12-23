@@ -1,0 +1,64 @@
+# Rust build output
+/target
+**/*.rs.bk
+*.pdb
+
+# JavaScript dependencies, build output and tool caches
+node_modules
+dist
+.vite
+coverage
+*.tsbuildinfo
+.eslintcache
+
+# Python caches (the layer check under checks/)
+__pycache__
+*.py[cod]
+.pytest_cache
+.venv
+
+# Secrets and local configuration. `.env.example` is the template to commit.
+.env
+.env.*
+!.env.example
+/secrets/
+# Development TLS certificates and keys (docker/postgres/dev-certs.sh)
+/docker/postgres/certs/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Local overrides for the Compose files
+docker-compose.override.yml
+
+# Database dumps and backups
+*.dump
+*.sql.gz
+
+# Logs and leftovers from tools and merges
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Per-machine agent settings
+.claude/settings.local.json
+.claude/worktrees/
+
+# Editors
+.idea
+.vscode
+.fleet
+*.iml
+*.swp
+*.swo
+*~
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Local presentation material
+/presentation/

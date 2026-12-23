@@ -1,0 +1,60 @@
+# Postgres for local development and tests. Run it alone with `just run_dbs`;
+# docker-compose.yml includes it for the full stack.
+#
+# It accepts network connections over TLS only (docker/postgres/pg_hba.conf),
+# with a certificate from the development CA that
+# docker/postgres/dev-certs.sh creates. Clients verify it with
+# `sslmode=verify-full&sslrootcert=<repo>/docker/postgres/certs/ca.pem`.
+name: gyre
+
+services:
+  postgres:
+    # The official image with its packages upgraded; see the Dockerfile.
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    image: gyre-postgres:local
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gyre}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (just setup generates one)}
+      POSTGRES_DB: ${POSTGRES_DB:-gyre}
+    # Postgres insists that its private key belongs to the postgres user and
+    # is unreadable by anyone else, which a file mounted from the host is
+    # not. So the certificate and key are copied into place first, then the
+    # image's own entrypoint takes over with TLS switched on.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ ! -f /certs/server.key ] || [ ! -f /certs/server.pem ]; then
+          echo "No TLS certificates in docker/postgres/certs. Run: just dev_certs" >&2
+          exit 1
+        fi
+        install -d -o postgres -g postgres -m 700 /run/postgres-tls
+        install -o postgres -g postgres -m 600 /certs/server.key /run/postgres-tls/server.key
+        install -o postgres -g postgres -m 644 /certs/server.pem /run/postgres-tls/server.pem
+        exec docker-entrypoint.sh postgres \
+          -c ssl=on \
+          -c ssl_cert_file=/run/postgres-tls/server.pem \
+          -c ssl_key_file=/run/postgres-tls/server.key \
+          -c ssl_min_protocol_version=TLSv1.2 \
+          -c hba_file=/etc/postgresql/pg_hba.conf
+    # Loopback only: these are development credentials.
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+      start_interval: 1s
+    volumes:
+      # Postgres 18 images keep PGDATA in a version-specific subdirectory, so
+      # the volume mounts at the parent.
+      - postgres_data:/var/lib/postgresql
+      - ./docker/postgres/certs:/certs:ro
+      - ./docker/postgres/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+
+volumes:
+  postgres_data:

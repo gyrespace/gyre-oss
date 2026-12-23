@@ -1,0 +1,15 @@
+[package]
+name = "gyre_entrypoint"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+tokio = { workspace = true, features = ["signal"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+workspace_hack.workspace = true
+
+[lints]
+workspace = true

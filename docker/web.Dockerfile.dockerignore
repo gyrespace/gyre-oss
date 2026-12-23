@@ -1,0 +1,31 @@
+# Build context for docker/web.Dockerfile: only the JavaScript workspace and
+# the nginx config are needed.
+
+.git
+.claude
+
+# The Rust workspace is not part of the web build
+/crates
+/services
+/.sqlx
+/Cargo.toml
+/Cargo.lock
+**/target
+
+# Dependency and build output are produced inside the image
+**/node_modules
+**/dist
+
+# Secrets and local configuration
+.env
+.env.*
+**/.env
+**/.env.*
+/secrets
+**/*.pem
+**/*.key
+
+# Editor and operating-system noise
+**/.DS_Store
+**/.idea
+**/.vscode

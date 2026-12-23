@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_imports SET status = $2, progressed_at = $3 WHERE owner_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7da71f622ff6c20884ff8dd049ce8ae60e5e1571b2e17fd73df1c2d344dbbf7f"
+}

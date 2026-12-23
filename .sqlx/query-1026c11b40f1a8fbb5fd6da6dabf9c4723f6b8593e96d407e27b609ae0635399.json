@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO notes (title, body) VALUES ('no one', '')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "1026c11b40f1a8fbb5fd6da6dabf9c4723f6b8593e96d407e27b609ae0635399"
+}

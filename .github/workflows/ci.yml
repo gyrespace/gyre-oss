@@ -1,0 +1,147 @@
+# Build, lint and test every change on its way into `main` or `dev`.
+#
+# Each job runs the same `just` recipe a developer runs locally, so a failure
+# here reproduces with that recipe. The `result` job is the single check to
+# require in the branch rules for `main` and `dev`.
+#
+# Supply chain: every action is pinned to a full commit SHA (the version is
+# in the comment beside it), the token is read-only, and checkout does not
+# keep credentials. Dependabot (.github/dependabot.yml) proposes updates.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  NODE_VERSION: "26"
+  # The Rust release CI builds with: the one docker/Dockerfile builds the
+  # image with. rust-toolchain.toml follows `stable`, which would let a new
+  # release's lints fail CI with no change to the code; moving to a newer
+  # release is a change of its own, here and in the Dockerfile together.
+  RUSTUP_TOOLCHAIN: "1.97"
+
+jobs:
+  rust_lint:
+    name: Rust lint (fmt, clippy, hakari, layers)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust ${{ env.RUSTUP_TOOLCHAIN }}
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: lint
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1,cargo-hakari@0.9.39
+      - run: just lint_rust
+
+  rust_test:
+    name: Rust tests (with Postgres over TLS)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust ${{ env.RUSTUP_TOOLCHAIN }}
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1,sqlx-cli@0.9.1
+      # A fresh `.env` with a random database password and email key, and
+      # development certificates, exactly as `just setup` makes them.
+      - run: just dev_certs env_file
+      - run: just test_rust
+      - run: just check_sqlx
+      - if: always()
+        run: just stop_dbs
+
+  web:
+    name: Web lint, type-check, tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1
+      - run: npm ci
+      - run: just lint_web
+      - run: just test_web
+      - run: npm run build --workspace @gyre/web
+
+  api_contract:
+    name: Generated API client is up to date
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust ${{ env.RUSTUP_TOOLCHAIN }}
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: lint
+          save-if: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1
+      - run: npm ci
+      - run: just gen-api
+      - name: Fail if the OpenAPI document or the client changed
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            git status --short
+            git diff --stat
+            echo "::error::Routes or wire types changed without 'just gen-api'. Run it and commit the result."
+            exit 1
+          fi
+
+  # The one check the branch rules require: green only when every job above is.
+  result:
+    name: CI result
+    if: always()
+    needs: [rust_lint, rust_test, web, api_contract]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

@@ -1,0 +1,83 @@
+# The full stack: Postgres, the API service, and nginx serving the web app
+# and proxying /api to the API service. Start it with `just docker_up`.
+name: gyre
+
+include:
+  # Resolve the database file's relative paths against the repository root,
+  # the same as when `just run_dbs` runs that file on its own. Without this
+  # they would resolve against docker/, where the file lives.
+  - path: docker/docker-compose-databases.yml
+    project_directory: .
+
+x-hardening: &hardening
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "3"
+
+services:
+  # Reachable only through nginx (`/api/*`); it publishes no host port.
+  api_service:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        SERVICE_NAME: api_service
+        # The commit shown in Settings' About section; `just docker_up` sets it.
+        GIT_SHA: ${GIT_SHA:-}
+    environment:
+      # Verified TLS to Postgres: the connection is encrypted and the server
+      # must present a certificate, for the name `postgres`, signed by the
+      # development CA mounted below.
+      DATABASE_URL: postgres://${POSTGRES_USER:-gyre}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (just setup generates one)}@postgres:5432/${POSTGRES_DB:-gyre}?sslmode=verify-full&sslrootcert=/etc/gyre/db-ca.pem
+      # Where people open the app: nginx's published port. Google redirects
+      # back to this origin's /oauth/callback, which must be registered on
+      # the OAuth client.
+      PUBLIC_URL: http://localhost:${WEB_PORT:-3000}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?Set GOOGLE_CLIENT_ID in .env (see .env.example)}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?Set GOOGLE_CLIENT_SECRET in .env (see .env.example)}
+      # The AES-256 key stored email content is encrypted with.
+      EMAIL_ENCRYPTION_KEY: ${EMAIL_ENCRYPTION_KEY:?Set EMAIL_ENCRYPTION_KEY in .env (just setup generates one)}
+      EMAIL_ENCRYPTION_KEY_PREVIOUS: ${EMAIL_ENCRYPTION_KEY_PREVIOUS:-}
+    volumes:
+      # Only the CA's certificate, which is public. The API never sees a key.
+      - ./docker/postgres/certs/ca.pem:/etc/gyre/db-ca.pem:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 1s
+
+  web:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+      args:
+        GIT_SHA: ${GIT_SHA:-}
+    environment:
+      API_UPSTREAM: http://api_service:8080
+    # Loopback only: this is a development stack, served over plain HTTP.
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:8080"
+    depends_on:
+      api_service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+      start_interval: 1s

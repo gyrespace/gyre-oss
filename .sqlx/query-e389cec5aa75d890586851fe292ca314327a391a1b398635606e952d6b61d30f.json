@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT conrelid::regclass::text AS \"table!\", confdeltype::text AS \"on_delete!\"\n        FROM pg_constraint\n        WHERE contype = 'f' AND confrelid = 'users'::regclass\n        ORDER BY 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "table!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "on_delete!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "e389cec5aa75d890586851fe292ca314327a391a1b398635606e952d6b61d30f"
+}

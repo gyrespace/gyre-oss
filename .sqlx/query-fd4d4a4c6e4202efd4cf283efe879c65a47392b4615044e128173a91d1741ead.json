@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO emails (\n                owner_id, provider_id, thread_id, sender_name_enc, sender_address_enc,\n                subject_enc, snippet_enc, received_at, unread, recipients_enc, labels,\n                labels_version\n            )\n            SELECT $1::uuid, provider_id, thread_id, sender_name, sender_address, subject,\n                   snippet, received_at, unread, recipients, string_to_array(labels, ','),\n                   $12\n            FROM UNNEST(\n                $2::text[], $3::text[], $4::bytea[], $5::bytea[],\n                $6::bytea[], $7::bytea[], $8::timestamptz[], $9::bool[],\n                $10::bytea[], $11::text[]\n            ) AS fetched (\n                provider_id, thread_id, sender_name, sender_address, subject, snippet,\n                received_at, unread, recipients, labels\n            )\n            ON CONFLICT (owner_id, provider_id) DO UPDATE\n            SET thread_id = EXCLUDED.thread_id,\n                sender_name_enc = EXCLUDED.sender_name_enc,\n                sender_address_enc = EXCLUDED.sender_address_enc,\n                subject_enc = EXCLUDED.subject_enc,\n                snippet_enc = EXCLUDED.snippet_enc,\n                received_at = EXCLUDED.received_at,\n                unread = EXCLUDED.unread,\n                recipients_enc = EXCLUDED.recipients_enc,\n                labels = EXCLUDED.labels,\n                labels_version = EXCLUDED.labels_version\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "ByteaArray",
+        "ByteaArray",
+        "ByteaArray",
+        "ByteaArray",
+        "TimestamptzArray",
+        "BoolArray",
+        "ByteaArray",
+        "TextArray",
+        "Int2"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fd4d4a4c6e4202efd4cf283efe879c65a47392b4615044e128173a91d1741ead"
+}

@@ -1,0 +1,185 @@
+# Security scans for every change on its way into `main` or `dev`, and daily
+# on `main`, because new advisories appear for code that has not changed.
+#
+# Together these produce the evidence the App Defense Alliance CASA
+# assessment asks about: dependency and container vulnerabilities, secrets,
+# static analysis (SAST), a dynamic scan of the running app (DAST), an SBOM,
+# and the pipeline's own hardening. Each job runs a `just` recipe, so every
+# scan reproduces locally. Reports are uploaded as artifacts and kept for 90
+# days. Accepted findings, each with its reason, are in .config/deny.toml,
+# .config/trivyignore.yaml, .config/zap-rules.tsv and the `scan_sast` recipe.
+#
+# The `result` job is the single check to require in the branch rules.
+
+name: Security
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main, dev]
+  merge_group:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  dependencies:
+    name: Dependencies (cargo-deny, npm audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1,cargo-deny@0.19.7
+      - run: just audit_deps
+
+  secrets:
+    name: Secrets in git history (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1
+      - name: Install gitleaks (checksum verified)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLo "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: just scan_secrets
+
+  sast:
+    name: Static analysis (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1
+      - run: just scan_sast
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-sarif
+          path: target/scans/semgrep.sarif
+          retention-days: 90
+          if-no-files-found: ignore
+
+  files:
+    name: Files (Trivy vulnerabilities, misconfigurations, secrets)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1,trivy@0.70.0
+      - run: just scan_files
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-source
+          path: target/scans/sbom-source.cdx.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  workflows:
+    name: Workflow hardening (zizmor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: zizmor@1.33.1
+      - name: Audit the workflows
+        env:
+          # Read-only; zizmor uses it to look up known-vulnerable actions.
+          GH_TOKEN: ${{ github.token }}
+        run: zizmor --min-severity medium .github/workflows
+
+  containers:
+    name: Images (Trivy, SBOM) and running app (OWASP ZAP)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # The stack refuses to start without these. Nothing here signs in, so
+      # placeholders are enough; they are not secrets.
+      GOOGLE_CLIENT_ID: ci-placeholder.apps.googleusercontent.com
+      GOOGLE_CLIENT_SECRET: ci-placeholder
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: just@1.48.1,trivy@0.70.0
+      - run: just dev_certs env_file
+      - run: just scan_images
+      - run: just docker_up
+      - run: just scan_dast
+      - name: Service logs
+        if: failure()
+        run: docker compose --project-directory . -f docker/docker-compose.yml logs --no-color --tail 200
+      - if: always()
+        run: just docker_down
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-and-dast
+          path: |
+            target/scans/sbom-*.cdx.json
+            target/scans/zap/report.html
+            target/scans/zap/report.json
+          retention-days: 90
+          if-no-files-found: ignore
+
+  # The one check the branch rules require: green only when every scan is.
+  result:
+    name: Security result
+    if: always()
+    needs: [dependencies, secrets, sast, files, workflows, containers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every scan passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done

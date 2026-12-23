@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE emails SET labels_version = 1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "3fb271d2a45d35b8dcacaef775fa0b63441ee01bd91e32980513279b47a822a6"
+}

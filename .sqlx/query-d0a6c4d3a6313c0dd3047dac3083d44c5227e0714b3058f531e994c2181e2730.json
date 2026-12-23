@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT (SELECT count(*) FROM users WHERE id = $1)\n             + (SELECT count(*) FROM sessions WHERE user_id = $1)\n             + (SELECT count(*) FROM user_avatars WHERE user_id = $1)\n             + (SELECT count(*) FROM notes WHERE owner_id = $1)\n             + (SELECT count(*) FROM emails WHERE owner_id = $1)\n             + (SELECT count(*) FROM email_imports WHERE owner_id = $1)\n             + (SELECT count(*) FROM email_labels WHERE owner_id = $1)\n          AS \"rows!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rows!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d0a6c4d3a6313c0dd3047dac3083d44c5227e0714b3058f531e994c2181e2730"
+}

@@ -1,0 +1,19 @@
+[package]
+name = "gyre_db_client"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[[bin]]
+name = "gyre_db_migrate"
+path = "src/migrate.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+sqlx = { workspace = true }
+tokio = { workspace = true }
+workspace_hack.workspace = true
+
+[lints]
+workspace = true

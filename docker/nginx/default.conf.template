@@ -1,0 +1,149 @@
+# Serves the built web app and forwards the API's paths to the API service,
+# so the browser only ever talks to one origin: /api/*, and /oauth/callback,
+# where Google sends the browser back after sign-in.
+#
+# Rendered at container start: ${API_UPSTREAM} is the only substitution.
+# nginx's own $variables are left alone because they are not in the
+# environment.
+
+# Two security headers have an app-wide default that a response from the API
+# may replace with its own. The API does that for exactly one thing: the
+# sandboxed page that shows an email's HTML. For everything else, static
+# files included, the upstream header is empty and the default applies.
+map $upstream_http_content_security_policy $content_security_policy {
+    ""      "default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'";
+    default "";
+}
+
+map $upstream_http_referrer_policy $referrer_policy {
+    ""      "strict-origin-when-cross-origin";
+    default "";
+}
+
+# The access log records the path of each request and never its query
+# string. Query strings here carry things that must not sit in a log: the
+# address of each image an email loads, which often names the person the
+# email was sent to, and Google's one-time sign-in code. The routes that
+# carry them also keep the request line out of the error log (see below).
+log_format path_only '$remote_addr - [$time_local] '
+                     '"$request_method $uri $server_protocol" '
+                     '$status $body_bytes_sent "$http_user_agent"';
+
+server {
+    listen 8080;
+    server_name _;
+
+    access_log /var/log/nginx/access.log path_only;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    server_tokens off;
+
+    # A note at its length limit fits with room to spare.
+    client_max_body_size 256k;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # Liveness probe for the container healthcheck.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "healthy\n";
+    }
+
+    # The API. The path is forwarded unchanged; the service is mounted under
+    # /api as well as at its root.
+    location /api/ {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+
+        # The API sets this on some responses and the snippet below sets it
+        # on all of them; pass on one copy, not two.
+        proxy_hide_header X-Content-Type-Options;
+
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # Sending a message. Forwarding one can carry 25 MB of pictures and
+    # attachments, which the API fetches from Gmail and uploads again, so
+    # this waits longer than the API's own limit for it (180s).
+    location = /api/emails/send {
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 190s;
+
+        proxy_hide_header X-Content-Type-Options;
+
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # An email's image. Its query string is the image's address, which often
+    # names the person the email was sent to. The access log drops query
+    # strings, but the error log writes the whole request line beside an
+    # error, such as the API being unreachable, so it records nothing here
+    # below `emerg`: nothing this route does is logged at that level. The
+    # access log still records each failure's path and status.
+    location ~ ^/api/emails/[^/]+/image$ {
+        error_log /var/log/nginx/error.log emerg;
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+
+        proxy_hide_header X-Content-Type-Options;
+
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # Google's redirect URI. It carries a one-time code in its query string,
+    # so it is kept out of the access log, and out of the error log as on
+    # the image route above.
+    location = /oauth/callback {
+        access_log off;
+        error_log /var/log/nginx/error.log emerg;
+        proxy_pass ${API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # Vite names these files by content hash, so they never change.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # Everything else is the single-page app. Unknown paths get index.html so
+    # client-side routes survive a reload; it is never cached, so a deploy
+    # reaches browsers on their next request.
+    location / {
+        try_files $uri /index.html;
+        add_header Cache-Control "no-cache" always;
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE emails\n             SET unread = CASE WHEN $3::text = 'UNREAD' THEN $4 ELSE unread END,\n                 labels = CASE\n                     WHEN $4 AND labels IS NOT NULL\n                     THEN ARRAY(\n                         SELECT label FROM unnest(labels) AS label\n                         WHERE label <> $3 AND label <> ALL($5::text[])\n                     ) || $3\n                     ELSE array_remove(labels, $3)\n                 END\n             WHERE owner_id = $1 AND provider_id = ANY($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Text",
+        "Bool",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "31601aca28e046eb62ddeeab86d268db6b7d277fa3d8fb1704a1c8bf4aa347cc"
+}
